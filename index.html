@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DualPay Calculator</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@300;400;600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'deep-sea': '#005f73', // Наситено морско синьо
+                        'bg-light-purple': '#f5f3ff', // Много светло лилаво
+                        'logo-purple': '#4c1d95', // Тъмно лилаво
+                        'input-blue': '#e0f2fe', // Много светло синьо
+                    },
+                    fontFamily: {
+                        'head': ['Comfortaa', 'cursive'],
+                        'body': ['Montserrat', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Animation for Background */
+        @keyframes float {
+            0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+            33% { transform: translate(10px, -15px) rotate(5deg) scale(1.1); }
+            66% { transform: translate(-5px, 10px) rotate(-5deg) scale(0.95); }
+            100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+        }
+
+        .bg-symbol {
+            position: absolute;
+            animation: float 8s ease-in-out infinite;
+            opacity: 0.08;
+            font-family: 'Comfortaa', cursive;
+            user-select: none;
+            pointer-events: none;
+        }
+
+        /* Glassmorphism Utilities */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.65);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15), 0 10px 10px rgba(0,0,0,0.1);
+        }
+
+        /* Input Remove Arrows */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        
+        /* Smooth Fade In */
+        .fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        body {
+            background-color: #f5f3ff;
+            overflow-x: hidden;
+        }
+    </style>
+</head>
+<body class="text-slate-800 font-body min-h-screen relative flex flex-col items-center justify-center p-4">
+
+    <div id="bg-container" class="fixed inset-0 overflow-hidden z-0"></div>
+
+    <main class="relative z-10 w-full max-w-md glass-panel rounded-3xl p-6 md:p-8 flex flex-col gap-6 transform transition-all">
+        
+        <div class="flex items-center gap-4 mb-2">
+            <div class="w-14 h-14 bg-logo-purple rounded-2xl flex items-center justify-center shadow-lg text-white text-xl font-bold font-head leading-none">
+                €<span class="text-xs mx-0.5">⇄</span>лв
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold font-head text-slate-800">DualPay</h1>
+                <p class="text-xs text-slate-500 font-medium tracking-wide">SMART CHANGE CALCULATOR</p>
+            </div>
+        </div>
+
+        <div class="space-y-2">
+            <label class="text-xs font-bold text-slate-500 uppercase tracking-wider ml-1">Сума за плащане</label>
+            <div class="flex shadow-sm rounded-xl overflow-hidden">
+                <input type="number" id="inputTotal" inputmode="decimal" placeholder="0.00" 
+                    class="w-full bg-input-blue p-4 text-xl font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-deep-sea/50 transition-all placeholder-slate-400">
+                <div class="bg-input-blue flex items-center pr-2">
+                    <button id="toggleTotalCurrency" class="bg-white/80 hover:bg-white text-deep-sea font-bold font-head py-2 px-3 rounded-lg text-sm shadow-sm transition-colors border border-slate-100">
+                        BGN
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <hr class="border-slate-200/60">
+
+        <div class="grid grid-cols-2 gap-4">
+            <div class="space-y-2">
+                <label class="text-xs font-bold text-slate-500 uppercase tracking-wider ml-1">Платено в лв</label>
+                <input type="number" id="inputPaidBGN" inputmode="decimal" placeholder="0.00" 
+                    class="w-full bg-white border border-slate-200 rounded-xl p-3 text-lg font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-deep-sea/30 focus:border-deep-sea transition-all shadow-inner">
+            </div>
+            <div class="space-y-2">
+                <label class="text-xs font-bold text-slate-500 uppercase tracking-wider ml-1">Платено в €</label>
+                <input type="number" id="inputPaidEUR" inputmode="decimal" placeholder="0.00" 
+                    class="w-full bg-white border border-slate-200 rounded-xl p-3 text-lg font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-deep-sea/30 focus:border-deep-sea transition-all shadow-inner">
+            </div>
+        </div>
+
+        <div id="errorBox" class="hidden bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm font-semibold flex items-center gap-2 fade-in">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            <span>Недостатъчна сума!</span>
+        </div>
+
+        <div id="resultSection" class="hidden bg-deep-sea rounded-2xl p-5 shadow-lg text-white fade-in relative overflow-hidden group transition-all">
+            <div class="absolute -top-10 -right-10 w-32 h-32 bg-white/10 rounded-full blur-2xl group-hover:bg-white/20 transition-all"></div>
+            
+            <div class="flex justify-between items-start mb-1 relative z-10">
+                <span class="text-blue-100 text-sm font-medium uppercase tracking-wider">Ресто</span>
+                <div class="bg-black/20 p-1 rounded-lg flex gap-1">
+                    <button id="btnResBGN" class="px-3 py-1 rounded text-xs font-bold bg-white text-deep-sea shadow-sm transition-all">BGN</button>
+                    <button id="btnResEUR" class="px-3 py-1 rounded text-xs font-bold text-blue-100 hover:text-white hover:bg-white/10 transition-all">EUR</button>
+                </div>
+            </div>
+
+            <div class="relative z-10 mt-2">
+                <div class="flex items-baseline gap-2">
+                    <span id="displayChange" class="text-4xl font-head font-bold tracking-tight">0.00</span>
+                    <span id="displayCurrency" class="text-xl font-medium opacity-80">лв</span>
+                </div>
+                <div class="mt-2 text-blue-200 text-sm font-medium">
+                    = <span id="secondaryChange">0.00</span> <span id="secondaryCurrency">€</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-2 text-center border-t border-slate-200/60 pt-4">
+            <p class="text-slate-500 text-xs font-mono mb-1">Курс: 1 EUR = 1.95583 BGN</p>
+            <p class="text-slate-400 text-[10px] font-medium">© Никол Пършева</p>
+        </div>
+
+    </main>
+
+    <script>
+        // --- CONSTANTS ---
+        const RATE = 1.95583;
+        
+        // --- STATE ---
+        let state = {
+            totalAmount: 0,
+            totalCurrency: 'BGN', // 'BGN' or 'EUR'
+            paidBGN: 0,
+            paidEUR: 0,
+            resultCurrency: 'BGN'
+        };
+
+        // --- DOM ELEMENTS ---
+        const ui = {
+            inputTotal: document.getElementById('inputTotal'),
+            toggleTotalCurrency: document.getElementById('toggleTotalCurrency'),
+            inputPaidBGN: document.getElementById('inputPaidBGN'),
+            inputPaidEUR: document.getElementById('inputPaidEUR'),
+            errorBox: document.getElementById('errorBox'),
+            resultSection: document.getElementById('resultSection'),
+            displayChange: document.getElementById('displayChange'),
+            displayCurrency: document.getElementById('displayCurrency'),
+            secondaryChange: document.getElementById('secondaryChange'),
+            secondaryCurrency: document.getElementById('secondaryCurrency'),
+            btnResBGN: document.getElementById('btnResBGN'),
+            btnResEUR: document.getElementById('btnResEUR'),
+            bgContainer: document.getElementById('bg-container')
+        };
+
+        // --- INITIALIZATION ---
+        function init() {
+            createBackground();
+            generatePWAAssets();
+            
+            // Event Listeners
+            ui.inputTotal.addEventListener('input', updateCalc);
+            ui.inputPaidBGN.addEventListener('input', updateCalc);
+            ui.inputPaidEUR.addEventListener('input', updateCalc);
+            
+            ui.toggleTotalCurrency.addEventListener('click', toggleTotalCurr);
+            ui.btnResBGN.addEventListener('click', () => setResCurrency('BGN'));
+            ui.btnResEUR.addEventListener('click', () => setResCurrency('EUR'));
+        }
+
+        // --- BACKGROUND ANIMATION ---
+        function createBackground() {
+            const rows = 8;
+            const cols = 6;
+            const width = window.innerWidth / cols;
+            const height = window.innerHeight / rows;
+
+            for (let i = 0; i < rows; i++) {
+                for (let j = 0; j < cols; j++) {
+                    const span = document.createElement('span');
+                    span.classList.add('bg-symbol');
+                    
+                    // Checkerboard logic for symbols
+                    const isEven = (i + j) % 2 === 0;
+                    span.innerText = isEven ? '€' : 'лв';
+                    span.style.color = isEven ? '#4c1d95' : '#005f73'; // Logo purple or Deep Sea
+
+                    // Position
+                    const posX = (j * width) + (Math.random() * 20 - 10);
+                    const posY = (i * height) + (Math.random() * 20 - 10);
+                    span.style.left = `${posX}px`;
+                    span.style.top = `${posY}px`;
+                    
+                    // Random font size and animation properties
+                    span.style.fontSize = `${Math.floor(Math.random() * 20 + 30)}px`;
+                    span.style.animationDuration = `${Math.random() * 5 + 6}s`; // 6s to 11s
+                    span.style.animationDelay = `-${Math.random() * 5}s`;
+
+                    ui.bgContainer.appendChild(span);
+                }
+            }
+        }
+
+        // --- CALCULATION LOGIC ---
+        function updateCalc(e) {
+            // Parse inputs (handle empty strings)
+            state.totalAmount = parseFloat(ui.inputTotal.value) || 0;
+            state.paidBGN = parseFloat(ui.inputPaidBGN.value) || 0;
+            state.paidEUR = parseFloat(ui.inputPaidEUR.value) || 0;
+
+            if (state.totalAmount === 0 && state.paidBGN === 0 && state.paidEUR === 0) {
+                ui.resultSection.classList.add('hidden');
+                ui.errorBox.classList.add('hidden');
+                return;
+            }
+
+            // Normalize everything to BGN for calculation
+            const totalRequiredBGN = state.totalCurrency === 'BGN' 
+                ? state.totalAmount 
+                : state.totalAmount * RATE;
+
+            const paidTotalBGN = state.paidBGN + (state.paidEUR * RATE);
+
+            const diffBGN = paidTotalBGN - totalRequiredBGN;
+
+            // Logic: Is it enough?
+            // Using a tiny epsilon for float comparison safety
+            if (diffBGN < -0.009) {
+                ui.errorBox.classList.remove('hidden');
+                ui.resultSection.classList.add('hidden');
+            } else {
+                ui.errorBox.classList.add('hidden');
+                ui.resultSection.classList.remove('hidden');
+                renderResults(diffBGN);
+            }
+        }
+
+        function renderResults(changeInBGN) {
+            const changeInEUR = changeInBGN / RATE;
+
+            if (state.resultCurrency === 'BGN') {
+                ui.displayChange.innerText = changeInBGN.toFixed(2);
+                ui.displayCurrency.innerText = 'лв';
+                ui.secondaryChange.innerText = changeInEUR.toFixed(2);
+                ui.secondaryCurrency.innerText = '€';
+                
+                // Active Button Styles
+                ui.btnResBGN.className = "px-3 py-1 rounded text-xs font-bold bg-white text-deep-sea shadow-sm transition-all";
+                ui.btnResEUR.className = "px-3 py-1 rounded text-xs font-bold text-blue-100 hover:text-white hover:bg-white/10 transition-all";
+            } else {
+                ui.displayChange.innerText = changeInEUR.toFixed(2);
+                ui.displayCurrency.innerText = '€';
+                ui.secondaryChange.innerText = changeInBGN.toFixed(2);
+                ui.secondaryCurrency.innerText = 'лв';
+
+                // Active Button Styles
+                ui.btnResEUR.className = "px-3 py-1 rounded text-xs font-bold bg-white text-deep-sea shadow-sm transition-all";
+                ui.btnResBGN.className = "px-3 py-1 rounded text-xs font-bold text-blue-100 hover:text-white hover:bg-white/10 transition-all";
+            }
+        }
+
+        // --- UI TOGGLES ---
+        function toggleTotalCurr() {
+            state.totalCurrency = state.totalCurrency === 'BGN' ? 'EUR' : 'BGN';
+            ui.toggleTotalCurrency.innerText = state.totalCurrency;
+            updateCalc();
+        }
+
+        function setResCurrency(curr) {
+            state.resultCurrency = curr;
+            updateCalc();
+        }
+
+        // --- PWA GENERATION ---
+        function generatePWAAssets() {
+            // 1. Create Icon using Canvas
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            // Background
+            ctx.fillStyle = '#4c1d95'; // Logo Purple
+            ctx.beginPath();
+            ctx.roundRect(0, 0, 512, 512, 120);
+            ctx.fill();
+
+            // Text
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 180px Comfortaa';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('€ ⇄ лв', 256, 256);
+
+            const iconUrl = canvas.toDataURL('image/png');
+
+            // Set favicon dynamically
+            let link = document.querySelector("link[rel~='icon']");
+            if (!link) {
+                link = document.createElement('link');
+                link.rel = 'icon';
+                document.head.appendChild(link);
+            }
+            link.href = iconUrl;
+
+            // 2. Create Web Manifest
+            const manifest = {
+                name: "DualPay Calculator",
+                short_name: "DualPay",
+                start_url: "./index.html",
+                display: "standalone",
+                background_color: "#f5f3ff",
+                theme_color: "#005f73",
+                icons: [
+                    {
+                        src: iconUrl,
+                        sizes: "512x512",
+                        type: "image/png"
+                    }
+                ]
+            };
+
+            const manifestBlob = new Blob([JSON.stringify(manifest)], {type: 'application/manifest+json'});
+            const manifestUrl = URL.createObjectURL(manifestBlob);
+            
+            const manifestLink = document.createElement('link');
+            manifestLink.rel = 'manifest';
+            manifestLink.href = manifestUrl;
+            document.head.appendChild(manifestLink);
+
+            // 3. Register Service Worker (Blob)
+            if ('serviceWorker' in navigator) {
+                const swCode = `
+                    self.addEventListener('install', (e) => {
+                        self.skipWaiting();
+                    });
+                    self.addEventListener('fetch', (e) => {
+                        // Pass through, allows PWA install criteria
+                        e.respondWith(fetch(e.request));
+                    });
+                `;
+                const swBlob = new Blob([swCode], {type: 'application/javascript'});
+                const swUrl = URL.createObjectURL(swBlob);
+                
+                navigator.serviceWorker.register(swUrl)
+                    .then(reg => console.log('SW Registered'))
+                    .catch(err => console.log('SW Error', err));
+            }
+        }
+
+        // Run
+        window.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
